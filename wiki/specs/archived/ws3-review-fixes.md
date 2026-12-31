@@ -7,7 +7,7 @@ The maintainer's review of workstream 3 of [!36](https://gitlab.com/hiveplotlib/
 - **Tests that pass when the code is wrong.** With edge values reversed inside each chunk, or small plots streaming by default, all 139 tests in `tests/datashader_test.py` still pass. With streaming switched off, only unit tests of private routing functions fail.
 - **Tests that repeat each other or hide what they test.** Four tests are the same comparison (`tests/datashader_test.py:1094`, `1139`, `1178`, `1364`), and most of the file gets a single-pass render by leaving out the threshold on a small plot.
 - **Speed tests that do not protect ordinary users.** Two tests compare today's code with itself (`tests/performance_regression_test.py:259`, `365`). With streaming forced on by default, they caught it 0 and 7 times out of 15.
-- **Memory limits tied to a default that is about to change.** At the 50 points per curve in the signed [curve resolution spec](lower-default-curve-resolution.md), one reading is 0.515 against a limit of 0.55 (`tests/performance_regression_test.py:138`) with nothing wrong.
+- **Memory limits tied to a default that is about to change.** At the 50 points per curve in the signed [curve resolution spec](../lower-default-curve-resolution.md), one reading is 0.515 against a limit of 0.55 (`tests/performance_regression_test.py:138`) with nothing wrong.
 - **No speed check before merging.** Benchmark history is captured on `master` only (`Makefile:10`).
 
 Code is cited as of commit `d006b2a`.
@@ -83,8 +83,8 @@ The new benchmark builds `HivePlot(..., persist_curves=False)` and draws it with
 
 - Replacing the words "fused" and "two-stage" across the branch. It waits for the end of the review; tests rewritten here use plainer words.
 - Running benchmarks automatically in CI, [already rejected as too heavy](https://gitlab.com/hiveplotlib/hiveplotlib/-/blob/d006b2a/runners/performance/README.md#L42).
-- Changing the default curve resolution or the streaming threshold. The threshold is expected to move from 1,000,000, so its explanation in the code is left for [that spec](scale-thresholds-and-very-big-notebook.md) to rewrite.
-- Making plots without stored curves stream at every size, which the unsigned [datashader route spec](datashader-route-at-scale.md) proposes. Nothing here may assume they do not.
+- Changing the default curve resolution or the streaming threshold. The threshold is expected to move from 1,000,000, so its explanation in the code is left for [that spec](../scale-thresholds-and-very-big-notebook.md) to rewrite.
+- Making plots without stored curves stream at every size, which the unsigned [datashader route spec](../datashader-route-at-scale.md) proposes. Nothing here may assume they do not.
 - Workstreams 4 and later, and all notebooks.
 
 This page is the whole promise. The review notes behind it are evidence, not extra scope.
@@ -111,4 +111,5 @@ Signed 2026-12-29 by Gary.
 Re-signed 2026-12-29 by Gary: the mark moves from 20% to 10% worse. Flagging a deliberate 20% slowdown stays promised.
 Re-signed 2026-12-30 by Gary: the memory tests are fixed at 50 points instead of 100. CI measures 1M edges, and the 10M-edge limits move to a local run before merging to `master`. Agreed in the "Move to 50 points per curve" thread at 19:07 UTC.
 Changed 2026-12-30, approved by Gary while reviewing !52: the picture comparison listed under Deleted comes back for edges, because it was the only test that noticed the full-plot function drawing at the wrong resolution. It overlaps another comparison on purpose.
+Closed 2026-12-30 by Gary.
 ```

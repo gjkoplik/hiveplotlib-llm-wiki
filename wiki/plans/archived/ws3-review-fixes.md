@@ -1,6 +1,6 @@
 # Plan: workstream 3 review fixes
 
-Spec: [ws3-review-fixes.md](../specs/ws3-review-fixes.md), signed 2026-12-29. Code is cited as of commit `d006b2a`.
+Spec: [ws3-review-fixes.md](../../specs/archived/ws3-review-fixes.md), signed 2026-12-29. Code is cited as of commit `d006b2a`.
 
 ## Approach
 
