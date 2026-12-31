@@ -18,9 +18,9 @@ Paths are under `src/hiveplotlib/`, cited as of commit `9e5d923`. The leaks and 
 **Your data is held once.**
 - `NodeCollection`, `Edges` and every `HivePlot` built from them share your tables' data. That includes every axis, repeat axes, and every cell of a `HivePlotMatrix`. Graph metrics add only their own new columns, to that `HivePlot` alone; the rest stays shared. The one exception is a table you hand to `place_nodes_on_axis(node_df=...)` when building by hand. It can be any table, not just rows of `hp.nodes`, so row numbers can't stand in for it, and it is kept as you gave it.
 - For tables in memory, what a `HivePlot` keeps for each node is a small, fixed amount, whether your table has 2 columns or 50: a row number, and a distance along each axis it sits on. That is about 20 bytes with repeat axes, so 0.2 GB at 10 million nodes. Drawing, or working out edges, also builds a temporary table of ids and positions, and releases it afterwards. Styling by a node column looks that column up when drawing, once per column: about 0.04 seconds each at 10 million nodes for numbers, longer for strings.
-- The trade-off: a `HivePlot` no longer holds its own copy of the nodes, so it has to keep hold of the table it was last built from. If you replace or sort `hp.nodes.data`, the `HivePlot` keeps using the old nodes until you call `hp.build_hive_plot()`, as it does today, and both tables stay in memory until then.
-- `hp.build_hive_plot()` always uses what is in `hp.nodes.data` now: added, removed, reordered or edited nodes, and new columns, in every library. It keeps settings such as an axis's range and name. Today it silently draws the old nodes, except that pandas with the default axis order picks up edited values and new columns. With a collapsed axis, it also works out again which nodes belong there: any group without an axis of its own. Otherwise, if a node's group has no axis, it warns; if a group has no nodes left, it raises an error. Both name `hp.set_partition()`.
-- `hp.plot()` warns if nodes or edges were added or removed since the last build, and names `hp.build_hive_plot()`. The figure still shows the old data. This extends the warning it already gives when a setting was changed without rebuilding. Today adding nodes or edges gives no warning.
+- The trade-off: a `HivePlot` no longer holds its own copy of the nodes, so it has to keep hold of the table it was last built from. If you replace or sort `hp.nodes.data`, the `HivePlot` keeps using the old nodes until you call `hp.build_hive_plot()`, as it does today, and both tables stay in memory until then. Edges now work the same way.
+- `hp.build_hive_plot()` always uses what is in `hp.nodes.data` now: added, removed, reordered or edited nodes, and new columns, in every library. It keeps settings such as an axis's range and name. Today it silently draws the old nodes, except that pandas with the default axis order picks up edited values and new columns. With a collapsed axis, it also works out again which nodes belong there: any group without an axis of its own. Otherwise, if a rebuild leaves out more nodes than before because their group has no axis, it warns; groups you left out on purpose stay quiet. If a group has no nodes left, it raises an error. Both name `hp.set_partition()`.
+- `hp.plot()` warns if nodes or edges were added, removed or reordered since the last build, and names `hp.build_hive_plot()`. The figure still shows the old data. New or changed edge columns that don't touch the ids work right away, as today. This extends the warning it already gives when a setting was changed without rebuilding. For Dask, the check compares how the id columns are made instead of reading them, so renaming a column or using `map_partitions` can warn when nothing moved.
 - For Dask nodes, building reads only the ids, the groups and the sorting columns, in one or two passes over the data. A `HivePlot` keeps the ids, a row number and the distances: about 28 bytes per node with repeat axes, so 0.3 GB at 10 million nodes (3.2 GB today). The other columns stay wherever your Dask table reads them from.
 - Coloring Dask nodes by a column reads that column in one pass over the data, for every axis at once. Values are matched to positions by id, because Dask can return rows in a different order each time, and an id that has gone missing raises an error. Coloring 10 million nodes by a column took 0.33 seconds against 0.30 today for data already in memory, and 0.46 against 0.27 for a Parquet file. That fifth of a second is the price of holding 0.3 GB instead of 3.2 GB. At 1 million nodes and below, it is a few hundredths of a second for data in memory.
 
@@ -28,6 +28,7 @@ Paths are under `src/hiveplotlib/`, cited as of commit `9e5d923`. The leaks and 
 - Restyling nodes or edges, or adding a column, on one `HivePlot` never changes another `HivePlot`, the `NodeCollection` or `Edges` you passed in, or your own table. It also works the other way: once a `HivePlot` is built, later changes to the `nodes` and `edges` you passed in will no longer reach it. Today many of them do, because the `HivePlot` uses the same `NodeCollection` and the same edge tables and styles. Make those changes on `hp.nodes` and `hp.edges` instead.
 - The same is true when you change a single value. `hp_1.nodes.data.loc[0, "low"] = 9` moves that node in `hp_1` after `hp_1.build_hive_plot()`. It does nothing to `hp_2`, `nodes` or your own table, even though they all shared that data until then. This works because pandas 3 makes a private copy of the part being changed (that column, and sometimes others stored with it) the moment you change it ([pandas' docs](https://github.com/pandas-dev/pandas/blob/v3.0.0/doc/source/user_guide/copy_on_write.rst)). Polars and Dask tables behave the same way.
 - The same goes for each cell of a `HivePlotMatrix`. Its graph metrics are still computed once for all cells that share data. `hp.copy()` and a matrix's `copy()` stay independent of the original, and the cells of a copied matrix share data among themselves.
+- Edge tags are separate too. Today `update_edge_viz_kwargs(reset_kwargs=True)` gives every tag the same style dictionary, so styling one tag later restyles the others.
 - 0.29.0 requires pandas 3, because pandas 2 doesn't do that by default. It comes with dropping Python 3.10 ([issue 68](https://gitlab.com/hiveplotlib/hiveplotlib/-/issues/68)).
 
 **You get back what you put in.**
@@ -114,7 +115,7 @@ Add them to `hp_1.nodes`, not to the `nodes` you started with. Those are separat
   ```
 
   They also say to pass the same metric options as the first time. If a metric was binned with `create_partition_variable`, drop that column too, and make it again under the same name after recomputing.
-- `BaseHivePlot.add_nodes` also puts new rows at the end (today they go first), keeps the existing node styles (today it drops them), and honors its `check_uniqueness` argument (today `False` is ignored).
+- `BaseHivePlot.add_nodes` also puts new rows at the end (today they go first), keeps the existing node styles (today it drops them), honors its `check_uniqueness` argument (today `False` is ignored), and requires the same columns, as above (today pandas fills the gaps with missing values).
 
 Add a column to the polars edges of a `HivePlot` you have already built. In pandas you write `hp.edges.data["width"] = 2.0`. Polars has no such syntax: you make a new table and assign it back. That works for `hp.nodes.data` today but raises an error for `hp.edges.data`, so this makes the two match:
 
@@ -129,7 +130,12 @@ hp_3.edges.data = hp_3.edges.data.with_columns(width=pl.lit(2.0))
 hp_3.edges.update_edge_viz_kwargs(linewidth="width")
 ```
 
-`Edges` still stores a dictionary of tables, one for each tag, exactly as today. Setting `data` accepts what reading it returns, and puts it back into that dictionary: a single table goes under the one existing tag, whatever its name, and with several tags you assign a dictionary with the same tags. It is for adding or changing columns, so a table whose from and to ids differ, or are in a different order, raises an error that names `add_edges`. Dask edges aren't checked, because that would load them; call `hp.build_hive_plot()` after setting those.
+What happens next depends on what you assign to `hp.edges.data`:
+
+- **The same edges with new or changed columns:** the next `hp.plot()` uses them right away.
+- **Different edges, or the same ones in another order:** `hp.plot()` warns and shows the old edges until you call `hp.build_hive_plot()`. Nodes work the same way.
+
+`Edges` still stores a dictionary of tables, one for each tag, exactly as today. With one tag you assign a single table, and it is stored under that tag, whatever its name. With several tags you assign a dictionary with the same tags.
 
 ## What breaks
 
@@ -140,14 +146,17 @@ Each of these gets a changelog note:
 - Restyling one cell of a `HivePlotMatrix` no longer restyles the others. A column the library adds to one cell for a collapsed axis no longer shows up in the others. Style `nodes` before building, or loop over `iter_populated_cells()`. No notebook relies on this: they style matrices with `node_kwargs`, `all_edge_kwargs` and `update_all_edge_plotting_keyword_arguments()`, or loop over the cells.
 - `hp.partition` and `hp.node_assignments` give the same group tables as today. The `HivePlot` stores only which rows are in each group, and makes the tables when you read these attributes, in about 0.03 to 0.06 seconds at 1 million nodes. Building and drawing never make them. Editing what they return changes nothing. For pandas, `hp.partition` is always a list of pairs; today it is sometimes a groupby object. Assigning to either, or to an entry of `node_assignments`, raises an error that says what to do instead. On a `HivePlot`, that is `hp.set_partition(...)` to change the groups, or changing `hp.nodes` and calling `hp.build_hive_plot()` to change the nodes. On a `BaseHivePlot`, which has no groups, it is `place_nodes_on_axis(node_df=...)`.
 - Editing the table from `node_placements` no longer moves points, because that table is made when you read it, too (about 0.01 seconds for an axis at 1 million nodes). Assigning a new table to it raises an error with the same advice.
+- `Axis.set_node_placements` is removed. It was documented as internal; use `place_nodes_on_axis(node_df=...)`.
+- `BaseHivePlot.add_nodes` raises an error if the columns don't match.
 
 ## Documentation changes
 
-Besides the changelog, the build makes these three changes to the docs:
+Besides the changelog, the build makes these four changes to the docs:
 
-- **The `HivePlot` docstring gets a note on adding data.** It says to use `hp.nodes.add_nodes(new_nodes)` or `hp.edges.add_edges({tag: new_edges})`, then `hp.build_hive_plot()`. It also says that the lower-level methods from `BaseHivePlot` don't rebuild anything: `add_nodes`, `add_edges`, `add_axes`, `place_nodes_on_axis`, `add_edge_ids`, `add_edge_kwargs`, `add_edge_curves_between_axes`, `construct_curves` and `connect_axes`.
-- **The `Edges` docstring gets a warning.** After reordering or removing rows of `hp.edges.data` in place, call `hp.build_hive_plot()`. Otherwise edge styles and hover text silently come from the wrong rows. This is already true today, but not documented.
+- **A note on adding data is added to the `HivePlot` class docstring.** It says to use `hp.nodes.add_nodes(new_nodes)` or `hp.edges.add_edges({tag: new_edges})`, then `hp.build_hive_plot()`. It also says that the lower-level methods from `BaseHivePlot` don't rebuild anything: `add_nodes`, `add_edges`, `add_axes`, `place_nodes_on_axis`, `add_edge_ids`, `add_edge_kwargs`, `add_edge_curves_between_axes`, `construct_curves` and `connect_axes`.
+- **A note is added to the `Edges` class docstring.** It says: after adding, removing or reordering rows of `hp.edges.data`, call `hp.build_hive_plot()`. Until then the figure shows the old edges, and `hp.plot()` warns.
 - **One notebook is fixed, `examples/hpm_from_variable_sweep.ipynb`.** Its "Drilling Down" section shows `value2_tier` on hover today only because of a leak. It will drill into `hpm_partition[0, 0]` instead of `hpm[0, 0]`: the same groups and sorting, from the matrix built after that column was added. The text will say why this is useful: hover shows each node's tier from the matrix's other partition.
+- **The Dask notebook is corrected, `examples/creating_hive_plots_from_dask.ipynb`.** It says that other backends draw Dask data without edges, and that each axis loads its nodes into memory. Neither will be true.
 
 ## Out of scope
 
@@ -197,4 +206,5 @@ Only the user signs. A change to what this spec promises is a re-sign, recorded 
 ```
 Unsigned draft, 2026-12-29. Revised the same day after two cold reviews, again to hold no copy of the node columns, again after a third cold review, and again after Gary's read. Revised 2026-12-30: Dask draws with datashader only.
 Signed 2026-12-31 by Gary.
+Re-signed 2026-12-31 by Gary, after the plan reviews: edges are protected like nodes, so changed edges make `hp.plot()` warn and keep the old figure instead of raising an error when assigned; groups left out on purpose don't warn; `BaseHivePlot.add_nodes` requires matching columns; `Axis.set_node_placements` is removed; edge tags stop sharing one style after a reset; and the Dask notebook is corrected.
 ```
