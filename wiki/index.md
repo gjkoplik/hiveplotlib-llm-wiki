@@ -15,6 +15,7 @@ updated: 2026-11-02
 Signed statements of intent, one page each: the outcome in a user's vocabulary plus the literal call a user types. Signed before any plan exists; a change is a dated re-sign. Conventions in [[specs/README|specs/]].
 
 - [[specs/lower-default-curve-resolution|Lower the default curve resolution to 50]] — every hive plot samples each edge at 50 points instead of 100, with nothing new to type; the escape hatch is `num_steps_per_edge=100` at construction. Signed 2026-08-31. Served by `plans/lower-default-curve-resolution.md`.
+- [[specs/node-and-edge-data|How a hive plot holds your node and edge data]] — each `HivePlot` shares your tables instead of copying them per axis, keeps its own styles, and picks up added nodes and edges with `hp.build_hive_plot()`; Dask draws with datashader only. For 0.29.0. Signed 2026-12-31.
 - [[specs/archived/ws3-review-fixes|Workstream 3 review fixes]] — Datashader and memory tests that fail when the code is wrong, and `make benchmark-compare` to check a branch's speed before merging. Signed 2026-12-29, re-signed 2026-12-30. Closed 2026-12-30, merged in !52 and !58. Served by `plans/archived/ws3-review-fixes.md`.
 
 ## Architecture Decision Records
