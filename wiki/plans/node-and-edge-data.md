@@ -747,3 +747,4 @@ the findings raised and what was done about each, each halt and how it resolved.
   pass. Memory ratios are unchanged, so no limit was tightened. `make benchmark-compare`: building small figures is 18 to 24%
   faster, drawing the same or faster, no marks. On the final code, only the eight random images differ.
 - **Next:** the merge request into the 53 branch, then `/harness:close` when the maintainer asks. #96 follows as its own.
+- **!67 is open** into the 53 branch. The optional install checks found two tests that need two extras; fixed (`24d4315`) and checked in polars-only and bokeh-only installs. Run those checks again once !63 and !40 are in.
