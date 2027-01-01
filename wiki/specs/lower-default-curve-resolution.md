@@ -67,6 +67,7 @@ Maintainer-named (failure-mode wave, 2026-08-31).
 ## Open questions
 
 - Vector-output fidelity: matplotlib PDF/SVG at publication zoom has not been compared against n=100; every equivalence number so far is a raster. That comparison at 50 vs 100 completes before the new default ships in a release, and a failure there re-signs the number rather than quietly adjusting it.
+  - **Answered 2026-12-30: 50 stays.** In a matplotlib PDF, default curves look the same at 400% zoom, with faint corners at 1600%. With `control_rho_scale=4`, corners are visible at 400% at 50 points and not at 100, which the maintainer called "not an issue".
 
 ## Sign-off
 
@@ -78,6 +79,8 @@ The fence below is append-only: one line per event, in the form `Re-signed YYYY-
 
 ```
 Signed 2026-08-31 by Gary Koplik.
+Re-signed 2026-12-30 by Gary Koplik: the vector-output question is answered and the number stays at 50. The outcome is unchanged.
+Re-signed 2027-01-01 by Gary Koplik: the docstrings give the default and how to change it, without advising 100 for publication figures. The comparisons found no need for it at ordinary sizes, so that advice goes to the saving-for-publication notebook (GitLab #56).
 ```
 
 ## Plans
