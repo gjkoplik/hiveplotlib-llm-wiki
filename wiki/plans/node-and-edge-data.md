@@ -633,3 +633,117 @@ the findings raised and what was done about each, each halt and how it resolved.
   `hover_info.ipynb`. Not in the spec's documentation changes, so left alone.
 - **Spec re-signed 2027-01-01** by Gary for `set_axes_order(..., require_using_all_partition_names=False)`. Checked against its
   docstring, error message and notebooks as the maintainer asked: all point to `set_partition()` for a subset, and that stays true.
+- Checked: after `set_axes_order(..., require_using_all_partition_names=False)` the figure equals the one from
+  `set_partition()` with the same groups, pixel by pixel. `to_json()` still lists empty edge entries for the group left out.
+- **Workstream 3, tests written.** 2,247 pass, 100% coverage. Groups, `node_assignments` and `to_json()` are identical to the
+  old version in all 66 recorded states, on pandas and polars. The tests found two bugs, both fixed: `add_nodes` on pyarrow
+  with `large_string` columns, and `set_axes_order()` with no `axes` after collapsing in the constructor (the old version
+  fails too).
+- **Workstream 3, first review round 2027-01-01.** Changing `hp.partition` held: 1,516 random steps on old and new, on pandas
+  and polars, differ only where the old version crashed or a fix was meant. Rework is under way for:
+  - Adversary: setters such as `set_rotation()` raised halfway when a group had no nodes left, losing edges. Decided: setters
+    rebuild from the last build's groups, and only `build_hive_plot()` takes in changed nodes. Also, a dash pattern such as
+    `linestyle=(0, [1, 2])` crashed.
+  - API critic: sorting by a column added since the build raised a bare `KeyError`; `set_axes_order()` with no `axes` left
+    no axes on a collapsed `HivePlot`; three messages led nowhere or lost repeat axes.
+  - Code critic: simplifications. Moved to workstream 4: `set_partition()` groups twice, deriving `_axes_from_groups`, and one
+    copy of `_num_nodes_with_no_group` once #90 is merged.
+  - Accepted: in a matrix, the "no axis" warning for a brand-new group names `hp.set_partition()`, although a new matrix is
+    the better fix. `BaseHivePlot.add_nodes` requiring the same columns is in the signed spec.
+  - Not in the plan's text: a group that gets its first axis is sorted like the others if they share one variable, and raises
+    `MissingSortingVariableError` otherwise.
+- **Workstream 3 passed 2027-01-01** (`e02306d`). 2,267 tests, 100% coverage, lint, types and docs clean. The recheck found that
+  `set_axes_order()` still took in changed nodes and could lose every edge. Fixed: every setter uses the last build's nodes,
+  except when sorting by a column that only the current nodes have, which groups those first. Small figures build and draw
+  as fast as on the old version, with whole-number and string ids. In the random comparison, what still differs from the old
+  version is old errors now gone and the order of keys in `to_json()["axes"]` after one sequence, with equal contents.
+  - Accepted: after `update_axis(..., build_hive_plot=False)` on changed nodes, styling by another new column raises a bare
+    `KeyError`, after the warning to rebuild. The old version fails too.
+- **!62 merged in** (`afb281a`). Outside pandas, `_partition_values` now uses `_group_sizes`, since both list the groups.
+- **Workstream 4, spec gate: match.** "For tables in memory, what a `HivePlot` keeps for each node is a small, fixed amount,
+  whether your table has 2 columns or 50: a row number, and a distance along each axis it sits on."
+- **Workstream 4, code written 2027-01-01,** not reviewed yet. A `HivePlot` holds 20.6 bytes per node with 2 or 50 columns, on
+  pandas and polars (old: 97 to 1,306). In 564 comparisons with the old version, figure data, hover text and `to_json()`
+  are identical, except that without hover, bokeh, HoloViews and plotly get only positions and styled columns. Needs a
+  changelog entry. Large polars draws with string ids are 0.35 s slower at 1 million nodes; being fixed.
+  - `test_failed_rebuild_changes_nothing` compared `hp.partition` with `==`, which only worked on stored tables. Edited.
+- **!42 is merged into the 53 branch** (`7ce17fe`). Take it in after workstream 4. Use its `_find_user_stacklevel()` for the
+  warnings added here. Rebuilds are now silent about overlapping edge settings unless asked.
+- **Workstream 4, tests and docs written.** 2,362 pass, 100% coverage. Large draws are within about 0.02 s of the old version at
+  1 million nodes, with whole-number and string ids, and large builds are 1.5 to 3 times faster.
+- **From #90 (!65), decided by the maintainer 2027-01-01:** `warn_on_nodes_with_no_group` is stored as an attribute, and
+  `set_partition()` warns when a user calls it. On taking !65 in: skip the "no group" part of the rebuild warning when it is
+  `False`, and keep one warning per constructor call. The maintainer likes an attribute to switch a warning off, so check
+  whether the changed-data warning on `plot()` needs one.
+- **!65 as it stands** (`0ca0cce`, not merged): `set_partition()` warns once, and the constructor's warning comes from that
+  call. `update_partition_data()` warns there too; here it must follow the "only if there are more" rule. Matrix builders
+  switch the setting off while building cells, then set it back. Use `_num_unplaced_nodes[None]` for its count and drop its
+  copy of `_num_nodes_with_no_group`.
+- **Workstream 4, first review round 2027-01-01.** The core held: 810 random steps and 670 figure cases are identical.
+  Rework is under way for:
+  - Adversary and API critic: styling by a node column named `x`, `y` or `rho` changed on some backends. Decided: positions
+    everywhere, as on the old version, because the spec says figures stay the same. A failed sort emptied the axis.
+  - Code critic: two ways to take rows in `frames.py`. The growth of `src` is accepted: it pays for the Dask rows class, the
+    assignment errors and reading only the needed columns.
+  - Accepted: editing a numpy array that shares memory with the user's table reaches the ids a `HivePlot` uses. Copying them
+    would cost the memory this work saves.
+- **Workstream 4, GPU tests** found that every cuDF build failed since workstream 3: `_group_sizes` used `iter_rows`, which
+  cuDF lacks. Fixed. Run `make test-gpu` after workstream 5 too.
+- **Workstream 4, recheck 2027-01-01.** 810 random steps match, and the differences in 670 node and 160 edge figure cases are
+  explained. Being fixed: one check of sorting columns before any setter changes something, since `set_axes_order()` with a
+  column of words still lost the figure.
+  - Accepted: hover text of whole-number edge columns with missing values on polars and pyarrow can show `4` instead of
+    `4.0`, because rows are taken before converting, as for nodes. Support for these libraries is unreleased.
+  - Accepted: plotly hover shows a position as the node's name when the id column is named `x`, `y` or `rho`. The old version
+    showed the group there.
+- **!65 is merged into the 53 branch** (`add0531`). Take it in with !42 after workstream 4.
+- **Workstream 4 passed 2027-01-01** (`80c6d8d`). 2,396 tests, 100% coverage, lint, types, docs and GPU tests clean.
+  - Accepted: `set_partition()` with a sorting column that is missing or holds words still raises after dropping the axes, as on
+    the old version. A pandas `object` column with words in any group can't be sorted by. Dask string columns can't either.
+  - Small figures build and draw as fast as on the old version. The timings at 1 million nodes are from before the rework, so
+    workstream 6 repeats them.
+- **!42 and !65 merged in** (`93fe075`). Warnings added here use `_find_user_stacklevel()`. The rebuild warning follows
+  `warn_on_nodes_with_no_group`. `to_library` for tests now lives only in `tests/_dataframe_libraries.py`.
+- **Workstream 5, spec gate: match.** "Drawing Dask nodes or edges with any other backend, or exporting them with `to_json`,
+  raises one clear error", and "for Dask nodes, building reads only the ids, the groups and the sorting columns, in one or
+  two passes over the data."
+- **Workstream 5, code written 2027-01-01,** not reviewed yet. Passes over Dask nodes with 4 groups: 10 to 2 for the
+  constructor, 6 to 2 for `build_hive_plot()`, one per axis to 1 for a colored draw, and none for a plain draw. 28.5 bytes
+  held per node. Rasters equal the pandas ones, also with string ids and shuffled rows. At 1 million nodes and edges, a Dask
+  edge draw takes 1.2 s instead of 14.4 s, a build 0.22 s instead of 0.8 s, and a colored node draw 0.15 s instead of 0.09 s.
+  - Found on the way: datashader keeps every Dask dataframe it has drawn, so each Dask edge draw left 78 bytes per node
+    behind. The functions are now emptied after each draw. About 0.1 MB of task names still stays per draw.
+- **Workstream 5, tests and docs written.** 2,491 pass, 100% coverage, docs and GPU tests clean.
+- **Workstream 5, first review round 2027-01-01.** Reads, memory, rasters, copies and schedulers held. Rework is under way for:
+  - Adversary: a missing edge endpoint was matched to a node with a missing id (the old version does it too), and ids of
+    different types could match where pandas doesn't.
+  - Adversary, decided from the spec's wording: `node_viz` checks only nodes and `edge_viz` only the requested tags, so
+    in-memory nodes can be drawn over datashaded Dask edges. This replaces "on each other backend (all three functions)" in
+    the done-when for the part that isn't drawn.
+  - API critic: the error for a missing node named no way out. Code critic: one function per pair of axes instead of two
+    and a registry.
+  - Not in the plan's text: curve geometry became a function of arrays that both routes use, and `HivePlotMatrix` lost its
+    hand-counted `_warn_stacklevel`.
+- **Workstream 5 passed 2027-01-01** (`680aeed`). 100% coverage, lint, types, docs and GPU tests clean. The recheck found
+  nothing to fix: 385 random steps gave the same errors, warnings and figures for pandas and Dask data.
+  - Accepted: two or more missing node ids on one axis raise for Dask edges (only with `check_uniqueness=False`), and date
+    ids in different units convert the index on every search.
+  - At 1 million nodes, a plain node draw takes 0.03 s longer than on the old version and a colored one 0.05 s. Measure at
+    10 million in workstream 6, against the spec's numbers.
+- **Workstream 6, notebooks 2027-01-01.** All 53 run, and all 293 PNG images match the old version except the eight random ones. With
+  a fixed hash seed on both versions, the interactive outputs differ only as meant: figures without hover no longer hold
+  every node column, `hpm_from_variable_sweep` shows `value2_tier` on hover, and a table in `hpm_from_partition` no longer
+  lists another cell's `group_collapsed_axis`. Those two notebooks have new outputs for just those cells. Otherwise only
+  tracebacks changed, by a line or two.
+- **Workstream 6, 10 million nodes, 10 extra columns, repeat axes (old → new):** held 4.96 → 0.20 GB (pandas), 3.66 → 0.23
+  (polars), 3.25 → 0.30 (Dask). Peak while building 7.32 → 0.99, 5.18 → 1.02, 4.94 → 1.34 GB. Building 8.1 → 2.7 s,
+  6.8 → 2.9 s, 7.3 → 3.7 s. Small figures within 10%, with whole-number and string ids.
+  - **Misses the spec:** drawing only the nodes takes 0.08 → 0.34 s, and 0.27 → 0.53 s colored by a column, on pandas and
+    polars. The spec allows "a few hundredths of a second". A whole figure takes the same 18 s. Being looked into.
+- **Workstream 6, draws of many nodes fixed** (`742e9d3`). At 10 million nodes, plain and colored draws (old → new, ms): pandas 77 → 117
+  and 265 → 263, polars 79 → 126 and 257 → 283, Dask in memory 80 → 121 and 256 → 307, Dask from Parquet 79 → 122 and
+  274 → 456. Within the spec's numbers. Peak while building 0.65 GB (pandas), 0.68 (polars) and 0.99 (Dask).
+- **Workstream 6 passed 2027-01-01** (`9b61a38`). Tests, coverage, lint, types, docs, GPU and `make test-memory FULL=1`
+  pass. Memory ratios are unchanged, so no limit was tightened. `make benchmark-compare`: building small figures is 18 to 24%
+  faster, drawing the same or faster, no marks. On the final code, only the eight random images differ.
+- **Next:** the merge request into the 53 branch, then `/harness:close` when the maintainer asks. #96 follows as its own.
