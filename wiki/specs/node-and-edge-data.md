@@ -149,6 +149,7 @@ Each of these gets a changelog note:
 - Editing the table from `node_placements` no longer moves points, because that table is made when you read it, too (about 0.01 seconds for an axis at 1 million nodes). Assigning a new table to it raises an error with the same advice.
 - `Axis.set_node_placements` is removed. It was documented as internal; use `place_nodes_on_axis(node_df=...)`.
 - `BaseHivePlot.add_nodes` raises an error if the columns don't match.
+- `hp.set_axes_order([...], require_using_all_partition_names=False)` removes the axes of the groups you leave out, and spaces the rest evenly. Today those axes stay in the figure at their old angle, although `hp.axes_order` no longer lists them. By default, leaving out a group still raises an error that points to `hp.set_partition()`.
 
 ## Documentation changes
 
@@ -209,4 +210,5 @@ Signed 2026-12-31 by Gary.
 Re-signed 2026-12-31 by Gary, after the plan reviews: edges are protected like nodes, so changed edges make `hp.plot()` warn and keep the old figure instead of raising an error when assigned; groups left out on purpose don't warn; `BaseHivePlot.add_nodes` requires matching columns; `Axis.set_node_placements` is removed; edge tags stop sharing one style after a reset; and the Dask notebook is corrected.
 Re-signed 2027-01-01 by Gary, with the plan's acceptance: groups left out on purpose stay off a collapsed axis; styling by a new node column works without a rebuild; `HivePlotMatrix.plot()` warns too.
 Re-signed 2027-01-01 by Gary: restyling one cell of a `from_tags` matrix still restyles the others, because every cell is the same `HivePlot`.
+Re-signed 2027-01-01 by Gary: `set_axes_order(..., require_using_all_partition_names=False)` removes the axes of the groups left out.
 ```

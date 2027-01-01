@@ -605,3 +605,31 @@ the findings raised and what was done about each, each halt and how it resolved.
     tables.
   - `make docs` exits 0 with Sphinx warnings, so read its log.
 - **Spec re-signed 2027-01-01** by Gary: `from_tags` cells stay one shared `HivePlot`, so restyling one restyles all.
+- **Workstream 2 passed 2027-01-01** (`ce2b7b4`). 2,111 tests, 100% coverage. Both findings being fixed above are fixed, each
+  with a test. `SavedTable` records whether its ids matched `hp.edges` when it was saved, and is never changed in place.
+- **Workstream 3, spec gate: match.** "`hp.build_hive_plot()` always uses what is in `hp.nodes.data` now: added, removed,
+  reordered or edited nodes, and new columns, in every library." A user calls `hp.nodes.add_nodes(...)`, then
+  `hp.build_hive_plot()`.
+- **Workstream 3, code written 2027-01-01,** not reviewed yet. 2,111 existing tests pass.
+  - The spec wins over this plan on one point: "groups you left out on purpose stay quiet" also when they grow. So the
+    done-when "more nodes in a left-out group" does not warn. New groups with no axis, and nodes with no group, still do.
+  - Asked the maintainer: `set_axes_order([...], require_using_all_partition_names=False)` now removes the axes of the
+    groups left out. The old version kept them in the figure at their old angle, although `axes_order` no longer named
+    them. Kept unless the maintainer says no; needs a changelog entry and a re-sign line.
+  - Left for workstream 5: styling Dask nodes by a column added after the build, and the number of passes (10 to create a
+    `HivePlot`, 6 to rebuild, with 4 groups).
+  - #96 looks small: names only become strings because one column outside pandas can't hold numbers and "Other". After
+    workstream 4, grouping by row number can keep the real names for the axes.
+- **From #90 (!65, `c4839b4`, not merged yet):** the partition column is read as Python values when any are missing, since
+  `to_numpy()` turned whole numbers into floats and named an axis "1.0". Keep that in the rewritten collapsed-axis code.
+  `test_hive_plot_matrix_from_partition_whole_number_groups_missing` covers it.
+- !62 is merged into the 53 branch (`99e8615`); take it in once workstream 3 is committed. It replaces four tests in
+  `tests/polars_test.py` with `tests/_edge_styling_checks.py`.
+- **Workstream 3, docs written.** To check with the tests: run the metric-refresh example; and, on a collapsed `HivePlot`,
+  `set_axes_order()` with no `axes` and then a rebuild (a reviewer suspects a bare `KeyError`, from reading).
+- For workstream 5: the `HivePlot.plot()` docstring and the changelog say that styling by a new node column works without a
+  rebuild, which is not true for Dask nodes until then.
+- Notebook text that still works but could now say `build_hive_plot()` instead of `update_partition_data()`:
+  `hover_info.ipynb`. Not in the spec's documentation changes, so left alone.
+- **Spec re-signed 2027-01-01** by Gary for `set_axes_order(..., require_using_all_partition_names=False)`. Checked against its
+  docstring, error message and notebooks as the maintainer asked: all point to `set_partition()` for a subset, and that stays true.
