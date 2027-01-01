@@ -539,3 +539,69 @@ the findings raised and what was done about each, each halt and how it resolved.
 - **Plan accepted 2027-01-01** by Gary, with the spec re-signed the same day. Delivery as written: one commit per
   workstream, running through without pauses, then one merge request into the 53 branch. Styling by a new node column
   was accepted on the condition that it stays easy.
+- **Build started 2027-01-01**, before the figure rebuild, on the maintainer's go-ahead. The start commit is `cf4f911`
+  (!59). Until the rebuild (!64) is merged: no figure baselines, notebook runs, timings or memory tests. The done-whens
+  that need them, and both notebook edits, move to workstream 6, which starts after !64. Workstreams 1 to 5 compare old
+  and new versions through `to_json()` and figure data at small sizes instead. !62, !63, !42 and !40 are merged into
+  this branch between workstreams as they land.
+- **Preflight passed** at `cf4f911`: 1,827 tests passed, 41 skipped (no cuDF in this venv), 100% coverage; lint, types
+  and docs clean. Old version: `~/repos/issue-53-node-edge-trial/old-version`. Lines moved since `89aa10e`:
+  `hiveplot.py` 783→789, 1173→1179, 2526→2532, 3087→3095, 3157→3165, 5074→5083, 5402→5412, 5528→5538, 5571→5581;
+  `hiveplot_matrix.py` 645→646, 670→671; `p2cp.py` 400→403; `tests/dask_test.py` 800→799, 809→808, 1319→1318;
+  `tests/hiveplot_matrix_test.py` 2262→2315, 4279→4332; `tests/hiveplot_test.py` 8792→8824. `_partition_values` exists
+  only once !62 is merged.
+- **Workstream 1, spec gate: match.** "Restyling nodes or edges, or adding a column, on one `HivePlot` never changes
+  another `HivePlot`, the `NodeCollection` or `Edges` you passed in, or your own table."
+- **The figure rebuild (!64, `2f57d64`) is merged 2027-01-01.** Workstream 6's notebook items are unblocked. Old figures:
+  all 53 notebooks run from `2f57d64` with NetworkX 3.7 and Matplotlib 3.11.2, in
+  `~/repos/issue-53-node-edge-trial/old-figures`. `old-version` is now `2f57d64` (same `src` as `cf4f911`). Random on every
+  run: `collapsing_axes` 7, `create_partition_variable` 13 and 17, `datashading_statistical_summaries_of_metadata` 10,
+  12, 21 and 23, `setting_partition_variable` 7. Do not commit notebooks whose figures have not changed.
+- **Workstream 1 passed 2027-01-01.** 1,974 tests, 100% coverage, lint, types, docs and GPU tests clean. Rebased onto
+  `2f57d64`. The maintainer has been asked to correct one spec sentence: `from_tags` cells are one shared `HivePlot`.
+  - Adversary, fixed: nested Arrow columns counted as equal and gave wrong metrics; repeated column names crashed.
+    The "same values" helper now means shared memory or the library's own equality, nothing else, so a different number
+    type counts as different there. Workstream 2 still treats `int32` and `int64` ids as the same, as planned: compare
+    whole-number ids by value when only their type differs. No general element-by-element comparison of other types.
+  - Code critic, fixed: one shared name check in `graph_features`; expected degrees come from pandas; tests trimmed.
+  - Notes accepted: style values such as a norm stay shared, so they survive a colorbar; `update_axis` has no `hp.nodes`
+    hint; an array passed with `copy=False` still reaches the table.
+- **Workstream 2, spec gate: match.** "`hp.plot()` warns if nodes or edges were added, removed or reordered since the last
+  build, and names `hp.build_hive_plot()`. The figure still shows the old data." This workstream covers edges.
+- **Figures after workstream 1:** all 53 notebooks run and every PNG matches the old version, except the seven random
+  ones. HTML outputs (bokeh, HoloViews, Plotly) are compared in workstream 6.
+- **#90 is in 0.29** (2027-01-01). It warns, in the constructor only, about nodes whose partition value is missing. This
+  build warns on rebuilds only, and its starting counts never warn. Whichever merges first, the other reuses its count.
+  Workstream 3 doesn't wait if #90 is not merged when workstream 2 is done, since 4 and 5 depend on it.
+  - #90 is built on branch `90-nodes-with-no-group` (`3f29634`, on top of !62), not merged. Reuse its
+    `_num_nodes_with_no_group(data, partition_variable)`. It also changes the collapsed-axis code in `set_axes_order`, so
+    nodes with no group stay without one; `test_hive_plot_nodes_with_no_group_warn` covers that. New setting:
+    `HivePlot(warn_on_nodes_with_no_group=False)`.
+- **After this build merges:** #96 (collapsed axes turn whole-number group names into strings outside pandas) is a small
+  merge request of its own, in 0.29. Keep it out of this build. In workstream 3, note here how hard it looks.
+- **Workstream 2, timing:** medians of 40 runs, three rounds, whole-number and string ids, edges with a width column:
+  building and drawing match the old version within 3% (78 edges: 31.5 ms and 11.7 ms; 5,000: 53 ms and 31 ms).
+- **Workstream 2, first review round 2027-01-01.** Three reviews, rework applied, not yet committed.
+  - Adversary, fixed: drawing with a new or changed column and then changing rows raised, or put old values back. Each
+    draw now moves the saved table forward while the ids are the same, so "the old figure" is the last one shown.
+  - API critic, fixed: a `from_tags` matrix raised a bare `KeyError` after its tag was deleted and rebuilt. The cell now
+    draws without edges.
+  - Code critic, fixed: one store of saved tables instead of two, and styles read with `.get(tag, {})`.
+  - Deferred to an issue: `connect_axes(hp.edges, a, b, tag="a")` with several tags stores row numbers of all tags stacked
+    together. The old version fails the same way.
+  - Notes: `to_json()` does not warn (its docstring says so). Connecting Dask edges from another `Edges` by hand may warn
+    on every plot (from reading the code).
+- **The hub changed sessions 2027-01-01** after the rework. The reviewers for the recheck are new ones.
+- **Workstream 2, timing after the rework:** three rounds of 40 runs again, all within 10% of the old version (78 edges:
+  32 ms and 12 ms; 5,000: 54 ms and 31 ms).
+- The multi-tag `connect_axes` follow-up is issue #99 (0.30).
+- **Workstream 2, recheck 2027-01-01** (a new adversary). The three fixes above hold. QA passed: 2,109 tests, 100% coverage,
+  lint, types and docs clean.
+  - Being fixed: styling a tag added with `add_edges()` through `edge_viz_kwargs[tag]` raised `KeyError`, which worked
+    before; and Dask edges connected by hand from another `Edges` warned on every plot, with harmful advice.
+  - Accepted: `hp.edges.data["c"] = table` adds no style entry, although this plan said it would. Drawing and
+    `update_edge_viz_kwargs()` work without one, and the old version had none either.
+  - Accepted: `_edge_collection_backend` still reads the live table, since it only picks the library for temporary
+    tables.
+  - `make docs` exits 0 with Sphinx warnings, so read its log.
+- **Spec re-signed 2027-01-01** by Gary: `from_tags` cells stay one shared `HivePlot`, so restyling one restyles all.
